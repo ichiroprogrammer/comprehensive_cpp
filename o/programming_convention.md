@@ -2539,7 +2539,8 @@ ___
 
 * 仮引数の型については、「[関数の引数と戻り値の型のガイドライン](programming_convention.md#SS_6_3_2)」に従う。
 
-* [forwardingリファレンス](core_lang_spec.md#SS_19_8_3)を仮引数とする関数テンプレートでは、仮引数は非constにする。
+* [forwardingリファレンス](core_lang_spec.md#SS_19_8_3)を仮引数とする関数テンプレートでは、仮引数は非constにする
+  (constをつけるとforwardingリファレンスでなくなってしまう)。
 
 * 継承の都合等で、使用しないにもかかわらず定義しなければならない仮引数には名前を付けない。
   仮引数が使用されていない警告の抑止のために[属性構文](core_lang_spec.md#SS_19_9_1)を使わない。
@@ -2552,10 +2553,11 @@ ___
 
     class A {
     public:
-        int32_t f0() noexcept { return a_++; }
-
+        int32_t f0() noexcept { return a_ *= 2; }
         int32_t f1() noexcept { return a_--; }
-        // ...
+
+    private:
+        int32_t a_{0};
     };
 
     void f(int32_t a0, int32_t a1) noexcept
@@ -2565,7 +2567,10 @@ ___
 
     void g(A& a) noexcept
     {
-        f(a.f0(), a.f1());  // NG f0()、f1()が呼ばれる順番は未定義。
+        f(a.f0(), a.f1());  // NG f0()、f1()が呼ばれる順番は未規定(どちらが先になるかは保証されず、同じ処理系でも変わり得る)。
+                            // A::a_== 0の時に、
+                            // - f0が先に呼ばれれば、この呼び出しは、f(0, 0)となり、
+                            // - f1が先に呼ばれれば、この呼び出しは、f(-2, 0)となる
 
         auto a0 = a.f0();
         auto a1 = a.f1();
@@ -2578,7 +2583,7 @@ ___
 * 二項演算子の仮引数名は、左側をlhs、右側をrhsにする。
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 55
+    //  example/programming_convention/func_arg_type_ut.cpp 54
 
     class B {
     public:
@@ -2597,7 +2602,7 @@ ___
   Cからリンクされる場合に限り、関数の()の中にはvoidと書く。
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 71
+    //  example/programming_convention/func_arg_type_ut.cpp 70
 
     class C {
     public:
@@ -2619,7 +2624,7 @@ ___
   代わりに配列へのリファレンスもしくはstd::arrayを使用する。 
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 94
+    //  example/programming_convention/func_arg_type_ut.cpp 93
 
     class Base {
     public:
@@ -2663,7 +2668,7 @@ ___
     }
 ```
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 149
+    //  example/programming_convention/func_arg_type_ut.cpp 148
 
     Base    b[]{"0", "0"};
     Derived d[]{{"0", "1"}, {"2", "3"}};
@@ -2681,7 +2686,7 @@ ___
 ```
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 169
+    //  example/programming_convention/func_arg_type_ut.cpp 168
 
     // ポインタではなく、配列へのリファレンスを使用することで、
     // 上記のようなバグを避けることができる
@@ -2743,7 +2748,7 @@ ___
     }
 ```
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 235
+    //  example/programming_convention/func_arg_type_ut.cpp 234
 
     Base    b[]{"0", "0"};
     Derived d[]{{"0", "1"}, {"2", "3"}};
@@ -2775,13 +2780,13 @@ ___
   関数の処理が初期化オブジェクトの現在の状態に依存してしまう。
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 257
+    //  example/programming_convention/func_arg_type_ut.cpp 256
 
     int32_t default_arg{0};
     int32_t get_default_arg(int32_t a = default_arg) noexcept { return a; }
 ```
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 265
+    //  example/programming_convention/func_arg_type_ut.cpp 264
 
     ASSERT_EQ(0, get_default_arg());  // default_arg == 0
 
@@ -2794,10 +2799,11 @@ ___
   その引数が指すオブジェクトが保持しているT型オブジェクトを書き換えることができるため、
   そのような記述をしない。
   関数がそのT型オブジェクトを書き換える必要があるのであれば引数をT&とする。
-  書き換える必要がないのであれば引数をT const&とする。
+  書き換える必要がないのであれば引数をT const&とする。  
+  `std::shared_ptr<T>`においても同様の注意が必要である。
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 278
+    //  example/programming_convention/func_arg_type_ut.cpp 277
 
     void f0(std::unique_ptr<std::string> const& str)  // NG *strは書き換え可能
     {
@@ -2821,7 +2827,7 @@ ___
     }
 ```
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 305
+    //  example/programming_convention/func_arg_type_ut.cpp 304
 
     auto s = std::make_unique<std::string>("hehe");
 
@@ -3095,9 +3101,19 @@ ___
     auto result1 = f_optional(7, 0);                // OK
     ASSERT_FALSE(result1);                          // エラーの判定  値は取り出すための*result1はエクセプション
 
+    if(!result1.has_value()) { // 上の判定と同じ
+        // こちらを通過するはず
+        ASSERT_THROW(result1.value(), std::bad_optional_access); // 値を持っていない場合にはエクセプション発生
+    }
+    else {
+        ASSERT_TRUE(false); // こちらを通過した場合、エラー
+    }
+
     result1 = f_optional(7, 4);                     // OK
     ASSERT_TRUE(result1);                           // 成功の判定
     ASSERT_EQ(3, *result1);                         // 成功時の値取り出し
+                                                    // result1がfalse時、*result1は未定義動作
+    ASSERT_EQ(3, result1.value());                  // 成功時の値取り出し
 ```
 
 

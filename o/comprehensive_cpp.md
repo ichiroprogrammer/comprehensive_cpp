@@ -5189,7 +5189,8 @@ ___
 
 * 仮引数の型については、「[関数の引数と戻り値の型のガイドライン](#SS_6_3_2)」に従う。
 
-* [forwardingリファレンス](#SS_19_8_3)を仮引数とする関数テンプレートでは、仮引数は非constにする。
+* [forwardingリファレンス](#SS_19_8_3)を仮引数とする関数テンプレートでは、仮引数は非constにする
+  (constをつけるとforwardingリファレンスでなくなってしまう)。
 
 * 継承の都合等で、使用しないにもかかわらず定義しなければならない仮引数には名前を付けない。
   仮引数が使用されていない警告の抑止のために[属性構文](#SS_19_9_1)を使わない。
@@ -5202,10 +5203,11 @@ ___
 
     class A {
     public:
-        int32_t f0() noexcept { return a_++; }
-
+        int32_t f0() noexcept { return a_ *= 2; }
         int32_t f1() noexcept { return a_--; }
-        // ...
+
+    private:
+        int32_t a_{0};
     };
 
     void f(int32_t a0, int32_t a1) noexcept
@@ -5215,7 +5217,10 @@ ___
 
     void g(A& a) noexcept
     {
-        f(a.f0(), a.f1());  // NG f0()、f1()が呼ばれる順番は未定義。
+        f(a.f0(), a.f1());  // NG f0()、f1()が呼ばれる順番は未規定(どちらが先になるかは保証されず、同じ処理系でも変わり得る)。
+                            // A::a_== 0の時に、
+                            // - f0が先に呼ばれれば、この呼び出しは、f(0, 0)となり、
+                            // - f1が先に呼ばれれば、この呼び出しは、f(-2, 0)となる
 
         auto a0 = a.f0();
         auto a1 = a.f1();
@@ -5228,7 +5233,7 @@ ___
 * 二項演算子の仮引数名は、左側をlhs、右側をrhsにする。
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 55
+    //  example/programming_convention/func_arg_type_ut.cpp 54
 
     class B {
     public:
@@ -5247,7 +5252,7 @@ ___
   Cからリンクされる場合に限り、関数の()の中にはvoidと書く。
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 71
+    //  example/programming_convention/func_arg_type_ut.cpp 70
 
     class C {
     public:
@@ -5269,7 +5274,7 @@ ___
   代わりに配列へのリファレンスもしくはstd::arrayを使用する。 
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 94
+    //  example/programming_convention/func_arg_type_ut.cpp 93
 
     class Base {
     public:
@@ -5313,7 +5318,7 @@ ___
     }
 ```
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 149
+    //  example/programming_convention/func_arg_type_ut.cpp 148
 
     Base    b[]{"0", "0"};
     Derived d[]{{"0", "1"}, {"2", "3"}};
@@ -5331,7 +5336,7 @@ ___
 ```
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 169
+    //  example/programming_convention/func_arg_type_ut.cpp 168
 
     // ポインタではなく、配列へのリファレンスを使用することで、
     // 上記のようなバグを避けることができる
@@ -5393,7 +5398,7 @@ ___
     }
 ```
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 235
+    //  example/programming_convention/func_arg_type_ut.cpp 234
 
     Base    b[]{"0", "0"};
     Derived d[]{{"0", "1"}, {"2", "3"}};
@@ -5425,13 +5430,13 @@ ___
   関数の処理が初期化オブジェクトの現在の状態に依存してしまう。
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 257
+    //  example/programming_convention/func_arg_type_ut.cpp 256
 
     int32_t default_arg{0};
     int32_t get_default_arg(int32_t a = default_arg) noexcept { return a; }
 ```
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 265
+    //  example/programming_convention/func_arg_type_ut.cpp 264
 
     ASSERT_EQ(0, get_default_arg());  // default_arg == 0
 
@@ -5444,10 +5449,11 @@ ___
   その引数が指すオブジェクトが保持しているT型オブジェクトを書き換えることができるため、
   そのような記述をしない。
   関数がそのT型オブジェクトを書き換える必要があるのであれば引数をT&とする。
-  書き換える必要がないのであれば引数をT const&とする。
+  書き換える必要がないのであれば引数をT const&とする。  
+  `std::shared_ptr<T>`においても同様の注意が必要である。
 
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 278
+    //  example/programming_convention/func_arg_type_ut.cpp 277
 
     void f0(std::unique_ptr<std::string> const& str)  // NG *strは書き換え可能
     {
@@ -5471,7 +5477,7 @@ ___
     }
 ```
 ```cpp
-    //  example/programming_convention/func_arg_type_ut.cpp 305
+    //  example/programming_convention/func_arg_type_ut.cpp 304
 
     auto s = std::make_unique<std::string>("hehe");
 
@@ -5745,9 +5751,19 @@ ___
     auto result1 = f_optional(7, 0);                // OK
     ASSERT_FALSE(result1);                          // エラーの判定  値は取り出すための*result1はエクセプション
 
+    if(!result1.has_value()) { // 上の判定と同じ
+        // こちらを通過するはず
+        ASSERT_THROW(result1.value(), std::bad_optional_access); // 値を持っていない場合にはエクセプション発生
+    }
+    else {
+        ASSERT_TRUE(false); // こちらを通過した場合、エラー
+    }
+
     result1 = f_optional(7, 4);                     // OK
     ASSERT_TRUE(result1);                           // 成功の判定
     ASSERT_EQ(3, *result1);                         // 成功時の値取り出し
+                                                    // result1がfalse時、*result1は未定義動作
+    ASSERT_EQ(3, result1.value());                  // 成功時の値取り出し
 ```
 
 
@@ -33446,7 +33462,10 @@ lvalueリファレンスとは、
     ASSERT_EQ(a, b);  // リファレンスは別名に過ぎないため、このテストが成立
 
     /*
-    int& t_ref = int{99};  非const lvalueリファレンスはrvalueをバインドできない */
+    int& t_ref = int{99};  標準では、非const lvalueリファレンスはrvalueをバインドできないのだが、
+                           MS VC++には、これがコンパイルできるような標準違反の拡張を行っている。
+                           これを防ぐには、/Zc:referenceBindingオプションの指定が必要である。*/
+
     int const& t_ref = int{99};  // 上記とは異なり、const lvalueリファレンスはrvalueをバインドできる
     ASSERT_EQ(t_ref, 99);
 ```
@@ -33455,14 +33474,14 @@ lvalueリファレンスとは、
 
 
 ```cpp
-    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 60
+    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 63
 
     int f(int& )        { return 1; }   // f-1
     int f(int const & ) { return 2; }   // f-2
 ```
 
 ```cpp
-    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 69
+    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 72
 
     int       a = 0;
     int const b = 0;
@@ -33483,7 +33502,7 @@ rvalueリファレンスは、
 * **注意2** 型が`T&&`である変数は、`T&`でバインドできる。
 
 ```cpp
-    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 87
+    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 90
 
     int        a      = 0;
     int const& a_ref0 = a;        // const lvalueリファレンスはlvalueをバインドできる
@@ -33500,7 +33519,7 @@ rvalueリファレンスは、
 
 
 ```cpp
-    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 118
+    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 121
 
     int f(int&)       { return 1; } // f-1
     int f(int const&) { return 2; } // f-2
@@ -33508,7 +33527,7 @@ rvalueリファレンスは、
 ```
 
 ```cpp
-    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 129
+    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 132
 
     int       a = 0;
     int const b = 0;
@@ -33528,7 +33547,7 @@ rvalueリファレンスは、
 上記コードの最後の部分の抜粋である以下のコードについては、少々解説が必要だろう。
 
 ```cpp
-    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 141
+    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 144
 
     int&& ref_ref = int{};
 
@@ -33544,13 +33563,13 @@ rvalueリファレンス型の仮引数（`T&&`）を持つ関数は、ムーブ
 [moveセマンティクス](#SS_11_3_3)や[perfect forwarding](#SS_19_8_5)を正しく実装/使用するために極めて重要である。
 
 ```cpp
-    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 150
+    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 153
 
     int g(int&& a) { return f(a); }            // g-1    仮引数aはlvalue -> f-1が呼ばれる
     int g(int& a) { return f(std::move(a)); }  // g-2    std::moveでrvalueに変換 -> f-3が呼ばれる
 ```
 ```cpp
-    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 158
+    //  example/core_lang_spec/rvalue_lvalue_ut.cpp 161
 
     ASSERT_EQ(1, g(int{}));  // int{}はrvalue -> g-1が呼ばれ、内部でf-1が呼ばれる
 
@@ -33657,39 +33676,41 @@ forwardingリファレンスは一見rvalueリファレンスのように見え�
 ([リファレンスcollapsing](#SS_19_8_6)により、このようなバインドが可能になる)。
 
 ```cpp
-    //  example/core_lang_spec/universal_ref_ut.cpp 8
+    //  example/core_lang_spec/universal_ref_ut.cpp 9
 
     template <typename T>
-    void f(T&& t) noexcept  // tはforwardingリファレンス
+    int f(T&& t) noexcept                       // tはforwardingリファレンス     以降f-0とする
     {
-        // ...
+        return 0;
     }
 
     template <typename T>
-    void g(std::vector<T>&& t) noexcept  // tはrvalueリファレンス
+    int f(std::vector<T>&& t) noexcept          // tはrvalueリファレンス    以降f-1とする
     {
-        // ...
+        return 1;
+    }
+
+    template <typename T>
+    int f(std::vector<T> const& t) noexcept     // tはrvalueリファレンス    以降f-2とする
+    {
+        return 2;
     }
 ```
 ```cpp
-    //  example/core_lang_spec/universal_ref_ut.cpp 29
+    //  example/core_lang_spec/universal_ref_ut.cpp 36
 
     auto       vec  = std::vector<std::string>{"lvalue"};   // vecはlvalue
     auto const cvec = std::vector<std::string>{"clvalue"};  // cvecはconstなlvalue
 
-    f(vec);                                 // 引数はlvalue
-    f(cvec);                                // 引数はconstなlvalue
-    f(std::vector<std::string>{"rvalue"});  // 引数はrvalue
-
-    // g(vec);  // 引数がlvalueなのでコンパイルエラー
-    // g(cvec); // 引数がconst lvalueなのでコンパイルエラー
-    g(std::vector<std::string>{"rvalue"});  // 引数はrvalue
+    ASSERT_EQ(0, f(vec));                                 // 引数はlvalue
+    ASSERT_EQ(0, f(cvec));                                // 引数はconstなlvalue
+    ASSERT_EQ(1, f(std::vector<std::string>{"rvalue"}));  // 引数はrvalue   f-2ではなく、f-1が呼ばれる
 ```
 
 下記のコードは[ジェネリックラムダ](#SS_19_11_6)の引数をforwardingリファレンスにした例である。
 
 ```cpp
-    //  example/core_lang_spec/universal_ref_ut.cpp 47
+    //  example/core_lang_spec/universal_ref_ut.cpp 50
 
     // sはforwardingリファレンス
     auto value_type = [](auto&& s) noexcept {
@@ -33720,11 +33741,12 @@ forwardingリファレンスは一見rvalueリファレンスのように見え�
 ユニバーサルリファレンスとは、「[forwardingリファレンス](#SS_19_8_3)」の通称、もしくは旧称である。
 
 ### perfect forwarding <a id="SS_19_8_5"></a>
-perfect forwarding(完全転送)とは、引数の[rvalue](#SS_19_7_1_2)性や
-[lvalue](#SS_19_7_1_1)性を損失することなく、
+perfect forwarding(完全転送)とは、引数の[rvalue](#SS_19_7_1_2)性や[lvalue](#SS_19_7_1_1)性を損失することなく、
 その引数を別の関数に転送する技術のことを指す。
-通常は、[forwardingリファレンス](#SS_19_8_3)である関数の仮引数をstd::forwardを用いて、
-他の関数に渡すことで実現される。
+通常は、[forwardingリファレンス](#SS_19_8_3)である関数の仮引数をstd::forwardを用いて、他の関数に渡すことで実現される。
+
+この概念は、標準ライブラリのコンテナの`example*()`系のメンバ関数で使用されているため、
+`example*()`の仕様を正確に理解するためには、この概念を正確に理解する必要がある。
 
 perfect forwardingの使用例を以下に示す。
 
@@ -33733,12 +33755,16 @@ perfect forwardingの使用例を以下に示す。
 
     class Widget {
     public:
-        explicit Widget(std::string const& name) : name_{name} {}        // lvalueによるコンストラクタ
-        explicit Widget(std::string&& name) : name_{std::move(name)} {}  // rvalueによるコンストラクタ
+        explicit Widget(std::string const& name) : name_{name}, init_by_lvale_{true} {}  // lvalueによるコンストラクタ
+        explicit Widget(std::string&& name) : name_{std::move(name)}, init_by_lvale_{false} {}  // rvalueによるコンストラクタ
         std::string const& GetName() const { return name_; }
+
+        // Widget(std::string const& name)で初期化されていばtrueを返す
+        bool init_by_lvale() const noexcept { return init_by_lvale_; }
 
     private:
         std::string name_;  // コンストラクタの引数をcopy/move構築
+        bool const  init_by_lvale_;
     };
 
     template <typename T>
@@ -33748,22 +33774,31 @@ perfect forwardingの使用例を以下に示す。
     }
 ```
 ```cpp
-    //  example/core_lang_spec/perfect_forwarding_ut.cpp 28
+    //  example/core_lang_spec/perfect_forwarding_ut.cpp 35
 
     std::string       str{"lvalue ref"};
     std::string const cstr{"lvalue const ref"};
 
-    Widget w0 = make_Widget(str);  // make_Widget -> Widget(std::string const&)
+    Widget w0 = make_Widget(str);               // make_Widget -> Widget(std::string const&)
     ASSERT_EQ(w0.GetName(), str);
+    ASSERT_TRUE(w0.init_by_lvale());            // w0はlvalueにより初期化された
 
-    Widget w1 = make_Widget(cstr);  // make_Widget -> Widget(std::string const&)
+    Widget w1 = make_Widget(cstr);              // make_Widget -> Widget(std::string const&)
     ASSERT_EQ(w1.GetName(), cstr);
+    ASSERT_TRUE(w1.init_by_lvale());            // w1はrvalueにより初期化された
 
     Widget w2 = make_Widget(std::string{"rvalue ref"});  // make_Widget -> Widget(std::string &&)
     ASSERT_EQ(w2.GetName(), "rvalue ref");
+    ASSERT_FALSE(w2.init_by_lvale());           // w2はrvalueにより初期化された
 
-    Widget w3 = make_Widget(std::move(str));  // make_Widget -> Widget(std::string &&)
-    ASSERT_EQ(w3.GetName(), "lvalue ref");    // strはムーブされたのでアクセス不可
+    Widget w3 = make_Widget(std::move(str));    // make_Widget -> Widget(std::string &&)
+    ASSERT_EQ(w3.GetName(), "lvalue ref");      // strはムーブされたのでアクセス不可
+    ASSERT_FALSE(w3.init_by_lvale());           // w2はrvalueにより初期化された
+
+    Widget w4 = make_Widget("literal");         // make_Widget -> Widget(std::string &&)
+    ASSERT_EQ(w4.GetName(), "literal");         
+    ASSERT_FALSE(w4.init_by_lvale());           // "literal" -> const char(&)[8] -> string&&に型推測/型変換される
+                                                // w4はrvalueにより初期化された
 ```
 
 ### リファレンスcollapsing <a id="SS_19_8_6"></a>
@@ -34983,7 +35018,7 @@ C++20から導入されたco_await、co_return、TaskとC++17以前の機能の�
 
     class Circl {
     public:
-        Circl(Point center, uint32_t radius) : center_{center}, radius_{radius} {}
+        Circl(Point center, uint32_t radius = 1U) : center_{center}, radius_{radius} {}
 
         std::string to_string()
         {
@@ -35012,16 +35047,16 @@ C++20から導入されたco_await、co_return、TaskとC++17以前の機能の�
 
     ASSERT_EQ(p0, p1);
 
-    Circl circl_0{p1, 2U};
-    ASSERT_EQ("center x:10 y:20 radius:2", circl_0.to_string());
+    Circl circl_0{p1};  // 中心: 10, 20     半径:1 の円
+    ASSERT_EQ("center x:10 y:20 radius:1", circl_0.to_string());
 
-    Circl circl_1{{10, 20}, 2U};  // circl_2に比べると可読性に劣る
-    ASSERT_EQ("center x:10 y:20 radius:2", circl_1.to_string());
+    Circl circl_1{{10, 20}};  // circl_2に比べると可読性に劣る
+    ASSERT_EQ(circl_0, circl_1);
+    ASSERT_EQ("center x:10 y:20 radius:1", circl_1.to_string());
 
-    Circl circl_2{{.x = 10, .y = 20}, 2U};  // x、yを明示できるため、可読性向上が見込める
-    ASSERT_EQ("center x:10 y:20 radius:2", circl_2.to_string());
-
-    ASSERT_EQ(circl_1, circl_2);
+    Circl circl_2{{.x = 10, .y = 20}};  // x、yを明示できるため、可読性向上が見込める
+    ASSERT_EQ(circl_0, circl_2);
+    ASSERT_EQ("center x:10 y:20 radius:1", circl_2.to_string());
 ```
 
 下記に示すように、[Polymorphic Memory Resource(pmr)](#SS_20_7)のpool_resourceの初期化には、
