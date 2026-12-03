@@ -1,4 +1,6 @@
 @startuml
+scale max 700 width
+
 package Model as ModelPkg {
     class Model {
         notify()
