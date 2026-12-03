@@ -1207,6 +1207,11 @@ ___
     TEST(ProgrammingConventionFuncA, ConstexprFunc)
     {
         static_assert(1 == Factorial(0), "Factorial fail");
+        static_assert(2 == Factorial(2), "Factorial fail");
+        static_assert(6 == Factorial(3), "Factorial fail");
+        static_assert(120 == Factorial(5), "Factorial fail");
+        static_assert(3628800 == Factorial(10), "Factorial fail");  // !10 == 3628800
+
         ASSERT_EQ(1, Factorial(0));
         ASSERT_EQ(6, Factorial(3));
         ASSERT_EQ(120, Factorial(5));
