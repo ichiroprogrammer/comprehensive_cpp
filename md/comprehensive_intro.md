@@ -11,12 +11,19 @@
 慎重且つ深い洞察を以って、これらを実践すべきである。
 
 ## 改訂履歴
+* V20.13
+    * 前方宣言ヘッダ(`_fwd.h`)イディオムの説明
+    * Active Objectパターン追加
+    * STRINGIZEイデオム追加
+    * デザインパターンの再構成
+    * デザインパターンDIを静的DI/動的DIに再構成
+    * C++慣用語句に「Modern CMake project layout」を追加
+
 * V20.12
     * CRTPの説明強化
     * 「デバッグ」の章に「組み込みソフト」の節を追加して再構成
     * 「標準ライブラリとプログラミングの概念」に「std::enable_shared_from_this」の説明追加
     * このドキュメントのSOLIDとデザインパターンの章をdeep_cppへ移動
-    * C++慣用語句に「Modern CMake project layout」を追加
 
 * V20.11
     * ソフトウェアプラクティスの修正
