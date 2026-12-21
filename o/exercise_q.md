@@ -1213,7 +1213,13 @@ ___
         return ret;
     }
 
-    TEST(ProgrammingConventionSyntaxQ, RangeFor) { ASSERT_EQ("abcd", Accumlate(std::vector<std::string>{"a", "b", "cd"})); }
+    TEST(ProgrammingConventionSyntaxQ, RangeFor)
+    {
+        // Accumlateのテスト
+        ASSERT_EQ("abcd", Accumlate(std::vector<std::string>{"a", "b", "cd"}));
+
+        // Accumlate2/Accumlate3のテストを以下に追加
+    }
 ```
 
 * 参照 [範囲for文](core_lang_spec.md#SS_19_9_2)
@@ -1224,7 +1230,7 @@ ___
 * 問題
 
 ```cpp
-    //  exercise/programming_convention_q/syntax.cpp 32
+    //  exercise/programming_convention_q/syntax.cpp 38
     // [Q]
     // 下記のcopy_ifの第4引数をラムダ式を使って書き直せ。
     bool is_not_size0(std::string const& s) noexcept { return s.size() != 0; }
@@ -1248,7 +1254,7 @@ ___
 * 問題
 
 ```cpp
-    //  exercise/programming_convention_q/syntax.cpp 48
+    //  exercise/programming_convention_q/syntax.cpp 54
     // [Q]
     // 下記Lambda::GetNameLessThan()のラムダ式の問題点を修正し、単体テストを行え。
     class Lambda {

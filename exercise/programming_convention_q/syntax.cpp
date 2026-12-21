@@ -26,7 +26,13 @@ std::string Accumlate(std::vector<std::string> strings) noexcept
     return ret;
 }
 
-TEST(ProgrammingConventionSyntaxQ, RangeFor) { ASSERT_EQ("abcd", Accumlate(std::vector<std::string>{"a", "b", "cd"})); }
+TEST(ProgrammingConventionSyntaxQ, RangeFor)
+{
+    // Accumlateのテスト
+    ASSERT_EQ("abcd", Accumlate(std::vector<std::string>{"a", "b", "cd"}));
+
+    // Accumlate2/Accumlate3のテストを以下に追加
+}
 // @@@ sample end
 
 // @@@ sample begin 1:0
