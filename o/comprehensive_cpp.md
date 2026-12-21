@@ -6064,7 +6064,7 @@ ___
     }
 ```
 
-* switch文のオペランド変数を生成する場合、
+* switch文のオペランドのみで使用する変数は、
   できるだけ[初期化付きswitch文](#SS_19_9_4_4)を使用し、その変数のスコープを最小に留める。
 
 ### if文 <a id="SS_6_4_3"></a>
@@ -6112,7 +6112,7 @@ ___
 * 条件が2つ以上且つ、switchで表現できる条件文には、ifではなくswitchを使用する。
 * ifの条件式が、コンパイル時に定まるのであれば、[constexpr if文](#SS_19_11_12)を使用する。
 
-* if文のオペランド変数を生成する場合、
+* if文のオペランドのみで使用する変数は、
   できるだけ[初期化付きif文](#SS_19_9_4_3)を使用し、その変数のスコープを最小に留める。
 
 ### while文 <a id="SS_6_4_4"></a>
@@ -34287,14 +34287,14 @@ C++17で、if文とswitc文に初期化を行う構文が導入された。
 上記のと同様の実際のfor文のコードを以下に示す。
 
 ```cpp
-    //  example/core_lang_spec/if_switch_init_ut.cpp 8
+    //  example/core_lang_spec/if_switch_init_ut.cpp 9
 
     class OperationResult {
     public:
         enum class ErrorCode { NoError, ErrorPattern1, ErrorPattern2, ErrorPattern3 };
         bool      IsError() const noexcept;
         ErrorCode Get() const noexcept;
-                  operator bool() const noexcept { return IsError(); }
+        operator bool() const noexcept { return !IsError(); } // IsErrorがtrueの時に、オブジェクト自体がfalseと評価される
 
     private:
         // 何らかの定義
@@ -34304,7 +34304,7 @@ C++17で、if文とswitc文に初期化を行う構文が導入された。
     void            RecoverOperation(OperationResult::ErrorCode);  // リカバリ処理
 ```
 ```cpp
-    //  example/core_lang_spec/if_switch_init_ut.cpp 33
+    //  example/core_lang_spec/if_switch_init_ut.cpp 35
 
     for (auto result = DoOperation(); result.IsError(); result = DoOperation()) {
         RecoverOperation(result.Get());  // エラー処理
@@ -34328,10 +34328,11 @@ C++17で、if文とswitc文に初期化を行う構文が導入された。
 以下のコード例のように従来の記法は広く知られているため、念とため紹介する。
 
 ```cpp
-    //  example/core_lang_spec/if_switch_init_ut.cpp 46
+    //  example/core_lang_spec/if_switch_init_ut.cpp 48
 
     while (auto result = DoOperation()) {  // resultはboolへの暗黙の型変換が行われる
-        // エラー処理
+        // エラーするまで繰り返し処理
+        // resultはこの複文の中のみで使用できる
     }
     // resultはスコープアウトする
 ```
@@ -34348,14 +34349,14 @@ C++17で、if文とswitc文に初期化を行う構文が導入された。
 上記と同様の構造を持つ実際のif文のコードを以下に示す。
 
 ```cpp
-    //  example/core_lang_spec/if_switch_init_ut.cpp 8
+    //  example/core_lang_spec/if_switch_init_ut.cpp 9
 
     class OperationResult {
     public:
         enum class ErrorCode { NoError, ErrorPattern1, ErrorPattern2, ErrorPattern3 };
         bool      IsError() const noexcept;
         ErrorCode Get() const noexcept;
-                  operator bool() const noexcept { return IsError(); }
+        operator bool() const noexcept { return !IsError(); } // IsErrorがtrueの時に、オブジェクト自体がfalseと評価される
 
     private:
         // 何らかの定義
@@ -34365,8 +34366,9 @@ C++17で、if文とswitc文に初期化を行う構文が導入された。
     void            RecoverOperation(OperationResult::ErrorCode);  // リカバリ処理
 ```
 ```cpp
-    //  example/core_lang_spec/if_switch_init_ut.cpp 57
+    //  example/core_lang_spec/if_switch_init_ut.cpp 61
 
+    // resultのメンバ関数をif文で使用するパターン
     if (auto result = DoOperation(); !result.IsError()) {
         // 成功処理
     }
@@ -34374,12 +34376,20 @@ C++17で、if文とswitc文に初期化を行う構文が導入された。
         RecoverOperation(result.Get());  // エラー処理
     }
     // resultはスコープアウトする
+
+    // OperationResult::operator bool()によって、if文オペランドでresultを評価する(std::optionalでも同様に使用できる)
+    if (auto result = DoOperation()) {
+        // 成功処理
+    }
+    else {
+        RecoverOperation(result.Get());  // エラー処理
+    }
 ```
 
 クラスの独自の[<=>演算子](#SS_19_6_4_1)を定義する場合、下記のように使用することができる。
 
 ```cpp
-    //  example/core_lang_spec/if_switch_init_ut.cpp 70
+    //  example/core_lang_spec/if_switch_init_ut.cpp 83
 
     struct DoubleName {
         std::string name0;
@@ -34416,14 +34426,14 @@ C++17で、if文とswitc文に初期化を行う構文が導入された。
 上記と同様の構造を持つ実際のswitch文のコードを以下に示す。
 
 ```cpp
-    //  example/core_lang_spec/if_switch_init_ut.cpp 8
+    //  example/core_lang_spec/if_switch_init_ut.cpp 9
 
     class OperationResult {
     public:
         enum class ErrorCode { NoError, ErrorPattern1, ErrorPattern2, ErrorPattern3 };
         bool      IsError() const noexcept;
         ErrorCode Get() const noexcept;
-                  operator bool() const noexcept { return IsError(); }
+        operator bool() const noexcept { return !IsError(); } // IsErrorがtrueの時に、オブジェクト自体がfalseと評価される
 
     private:
         // 何らかの定義
@@ -34433,7 +34443,7 @@ C++17で、if文とswitc文に初期化を行う構文が導入された。
     void            RecoverOperation(OperationResult::ErrorCode);  // リカバリ処理
 ```
 ```cpp
-    //  example/core_lang_spec/if_switch_init_ut.cpp 101
+    //  example/core_lang_spec/if_switch_init_ut.cpp 114
 
     switch (auto result = DoOperation(); result.Get()) {
     case OperationResult::ErrorCode::ErrorPattern1:
