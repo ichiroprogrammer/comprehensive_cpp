@@ -11843,8 +11843,7 @@ privateなメンバ関数はデフォルト引数を持つべきではない。
 ---
 
 ### 9.1.9 二段階文字列化(STRINGIZE) <a id="SS_9_1_9"></a>
-本節では、プリプロセッサの文字列化演算子 `#` を二段階のマクロで包むイディオムと、
-その代表的な応用2つを解説する。
+本節では、「プリプロセッサの文字列化演算子 `#` を二段階のマクロで包むイディオム」の代表的な応用例を解説する。
 
 典型的な二段階文字列化(STRINGIZE)イデオムは以下のようなコードを指す。
 
@@ -11873,7 +11872,7 @@ STRINGIZEを使ったコードの場所の文字列化(`__LINE__`の文字列へ
     #define WHERE __FILE__ ":" STRINGIZE(__LINE__)
 ```
 ```cpp
-    //  example/design_pattern/stringize_ut.cpp 9
+    //  example/design_pattern/stringize_ut.cpp 11
 
     std::stringstream oss;
     auto line_no = __LINE__ + 2;  // テスト対象のWHEREが書かれている行は、この行の2行下
@@ -11883,6 +11882,44 @@ STRINGIZEを使ったコードの場所の文字列化(`__LINE__`の文字列へ
 
     ASSERT_EQ(oss.str(), whare);
 ```
+
+上記のWHEREと以下に定義したエクセプションクラスを組み合わせるとことで、
+
+```cpp
+    //  example/design_pattern/stringize_ut.cpp 25
+
+    class LocException : public std::exception {
+    public:
+        LocException(char const* whare) noexcept : whare_{whare} {}
+        LocException(LocException&) = delete;
+
+        char const* what() const noexcept override { return whare_; }
+
+    private:
+        char const* whare_;
+    };
+```
+
+`LocException:what()`(もしくは`std::exception:what()`)が返す文字列をアプリケーション内でユニークにすることができる。
+このエクセプションクラスを使用することで、デバッグ効率を向上させることができる。
+
+```cpp
+    //  example/design_pattern/stringize_ut.cpp 42
+
+    auto line_no = __LINE__ + 2;  // テスト対象のWHEREが書かれている行(throwした行)は、この行の2行下
+    try {
+        throw LocException{WHERE};
+    }
+    catch(LocException const& ex) {
+        // こちらを通らないと誰もエクセプションをキャッチしていないことになるので、テストは失敗する
+        std::stringstream oss;
+        oss << __FILE__ ":" << line_no;
+
+        ASSERT_EQ(oss.str(), ex.what());
+    }
+```
+
+---
 
 gccの警告の抑止を行うための以下のようなマクロは、
 
@@ -33391,16 +33428,16 @@ C++17で導入された[constexpr if文](https://cpprefjp.github.io/lang/cpp17/i
     template <typename T>
     size_t Length(T const& t)
     {
-        if constexpr (std::is_array_v<T>) {  // Tが配列の場合
-            // Tが配列でない場合、他の条件のブロックはコンパイル対象外
+        if constexpr (std::is_array_v<T>) {                  // Tが配列の場合、
+                                                             // そうでない場合、他の条件のブロックはコンパイル対象外
             return std::extent_v<T>;
         }
-        else if constexpr (std::is_invocable_v<helper, T>) {  // T::Lengthが呼び出せる場合
-            // T::Lengthが呼び出せない場合、他の条件のブロックはコンパイル対象外
+        else if constexpr (std::is_invocable_v<helper, T>) { // T::size()が呼び出せる場合、
+                                                             // そうでない場合、他の条件のブロックはコンパイル対象外
             return t.size();
         }
-        else {  // それ以外
-            // Tが配列でなく且つ、T::Lengthが呼び出ない場合、他の条件のブロックはコンパイル対象外
+        else {                                               // Tが配列でなく且つ、T::size()が呼び出せない場合、
+                                                             // 他の条件のブロックはコンパイル対象外
             return 0;
         }
     }
@@ -33409,7 +33446,7 @@ C++17で導入された[constexpr if文](https://cpprefjp.github.io/lang/cpp17/i
 この構文は[パラメータパック](#SS_15_11_4)の展開においても有用な場合がある。
 
 ```cpp
-    //  example/core_lang_spec/constexpr_if_ut.cpp 93
+    //  example/core_lang_spec/constexpr_if_ut.cpp 95
 
     // テンプレートパラメータで与えられた型のsizeofの値が最も大きな値を返す。
     template <typename HEAD>
@@ -33425,7 +33462,7 @@ C++17で導入された[constexpr if文](https://cpprefjp.github.io/lang/cpp17/i
     }
 ```
 ```cpp
-    //  example/core_lang_spec/constexpr_if_ut.cpp 111
+    //  example/core_lang_spec/constexpr_if_ut.cpp 113
 
     static_assert(4 == (MaxSizeof<int8_t, int16_t, int32_t>()));
     static_assert(4 == (MaxSizeof<int32_t, int16_t, int8_t>()));
@@ -33437,7 +33474,7 @@ C++14までの構文を使用する場合、
 constexpr ifを使用することで、やや単純に記述できる。
 
 ```cpp
-    //  example/core_lang_spec/constexpr_if_ut.cpp 123
+    //  example/core_lang_spec/constexpr_if_ut.cpp 125
 
     // テンプレートパラメータで与えられた型のsizeofの値が最も大きな値を返す。
     template <typename HEAD, typename... TAILS>
@@ -33737,7 +33774,7 @@ autoプレースホルダーとし、そのプレースホルダーを修飾す�
 
 という手順で行われる。
 
-下記記のようなコードがあった場合、
+下記のようなコードがあった場合、
 
 ```cpp
     //  example/core_lang_spec/name_lookup_ut.cpp 44

@@ -1039,8 +1039,7 @@ privateなメンバ関数はデフォルト引数を持つべきではない。
 ---
 
 ### 9.1.9 二段階文字列化(STRINGIZE) <a id="SS_9_1_9"></a>
-本節では、プリプロセッサの文字列化演算子 `#` を二段階のマクロで包むイディオムと、
-その代表的な応用2つを解説する。
+本節では、「プリプロセッサの文字列化演算子 `#` を二段階のマクロで包むイディオム」の代表的な応用例を解説する。
 
 典型的な二段階文字列化(STRINGIZE)イデオムは以下のようなコードを指す。
 
@@ -1069,7 +1068,7 @@ STRINGIZEを使ったコードの場所の文字列化(`__LINE__`の文字列へ
     #define WHERE __FILE__ ":" STRINGIZE(__LINE__)
 ```
 ```cpp
-    //  example/design_pattern/stringize_ut.cpp 9
+    //  example/design_pattern/stringize_ut.cpp 11
 
     std::stringstream oss;
     auto line_no = __LINE__ + 2;  // テスト対象のWHEREが書かれている行は、この行の2行下
@@ -1079,6 +1078,44 @@ STRINGIZEを使ったコードの場所の文字列化(`__LINE__`の文字列へ
 
     ASSERT_EQ(oss.str(), whare);
 ```
+
+上記のWHEREと以下に定義したエクセプションクラスを組み合わせるとことで、
+
+```cpp
+    //  example/design_pattern/stringize_ut.cpp 25
+
+    class LocException : public std::exception {
+    public:
+        LocException(char const* whare) noexcept : whare_{whare} {}
+        LocException(LocException&) = delete;
+
+        char const* what() const noexcept override { return whare_; }
+
+    private:
+        char const* whare_;
+    };
+```
+
+`LocException:what()`(もしくは`std::exception:what()`)が返す文字列をアプリケーション内でユニークにすることができる。
+このエクセプションクラスを使用することで、デバッグ効率を向上させることができる。
+
+```cpp
+    //  example/design_pattern/stringize_ut.cpp 42
+
+    auto line_no = __LINE__ + 2;  // テスト対象のWHEREが書かれている行(throwした行)は、この行の2行下
+    try {
+        throw LocException{WHERE};
+    }
+    catch(LocException const& ex) {
+        // こちらを通らないと誰もエクセプションをキャッチしていないことになるので、テストは失敗する
+        std::stringstream oss;
+        oss << __FILE__ ":" << line_no;
+
+        ASSERT_EQ(oss.str(), ex.what());
+    }
+```
+
+---
 
 gccの警告の抑止を行うための以下のようなマクロは、
 

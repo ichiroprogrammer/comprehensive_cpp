@@ -5620,16 +5620,16 @@ C++17で導入された[constexpr if文](https://cpprefjp.github.io/lang/cpp17/i
     template <typename T>
     size_t Length(T const& t)
     {
-        if constexpr (std::is_array_v<T>) {  // Tが配列の場合
-            // Tが配列でない場合、他の条件のブロックはコンパイル対象外
+        if constexpr (std::is_array_v<T>) {                  // Tが配列の場合、
+                                                             // そうでない場合、他の条件のブロックはコンパイル対象外
             return std::extent_v<T>;
         }
-        else if constexpr (std::is_invocable_v<helper, T>) {  // T::Lengthが呼び出せる場合
-            // T::Lengthが呼び出せない場合、他の条件のブロックはコンパイル対象外
+        else if constexpr (std::is_invocable_v<helper, T>) { // T::size()が呼び出せる場合、
+                                                             // そうでない場合、他の条件のブロックはコンパイル対象外
             return t.size();
         }
-        else {  // それ以外
-            // Tが配列でなく且つ、T::Lengthが呼び出ない場合、他の条件のブロックはコンパイル対象外
+        else {                                               // Tが配列でなく且つ、T::size()が呼び出せない場合、
+                                                             // 他の条件のブロックはコンパイル対象外
             return 0;
         }
     }
@@ -5638,7 +5638,7 @@ C++17で導入された[constexpr if文](https://cpprefjp.github.io/lang/cpp17/i
 この構文は[パラメータパック](core_lang_spec.md#SS_15_11_4)の展開においても有用な場合がある。
 
 ```cpp
-    //  example/core_lang_spec/constexpr_if_ut.cpp 93
+    //  example/core_lang_spec/constexpr_if_ut.cpp 95
 
     // テンプレートパラメータで与えられた型のsizeofの値が最も大きな値を返す。
     template <typename HEAD>
@@ -5654,7 +5654,7 @@ C++17で導入された[constexpr if文](https://cpprefjp.github.io/lang/cpp17/i
     }
 ```
 ```cpp
-    //  example/core_lang_spec/constexpr_if_ut.cpp 111
+    //  example/core_lang_spec/constexpr_if_ut.cpp 113
 
     static_assert(4 == (MaxSizeof<int8_t, int16_t, int32_t>()));
     static_assert(4 == (MaxSizeof<int32_t, int16_t, int8_t>()));
@@ -5666,7 +5666,7 @@ C++14までの構文を使用する場合、
 constexpr ifを使用することで、やや単純に記述できる。
 
 ```cpp
-    //  example/core_lang_spec/constexpr_if_ut.cpp 123
+    //  example/core_lang_spec/constexpr_if_ut.cpp 125
 
     // テンプレートパラメータで与えられた型のsizeofの値が最も大きな値を返す。
     template <typename HEAD, typename... TAILS>
@@ -5966,7 +5966,7 @@ autoプレースホルダーとし、そのプレースホルダーを修飾す�
 
 という手順で行われる。
 
-下記記のようなコードがあった場合、
+下記のようなコードがあった場合、
 
 ```cpp
     //  example/core_lang_spec/name_lookup_ut.cpp 44
