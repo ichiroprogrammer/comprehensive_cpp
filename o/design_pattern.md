@@ -1074,17 +1074,16 @@ STRINGIZEを使ったコードの場所の文字列化(`__LINE__`の文字列へ
 上記のWHEREと以下に定義したエクセプションクラスを組み合わせるとことで、
 
 ```cpp
-    //  example/design_pattern/stringize_ut.cpp 25
+    //  example/design_pattern/stringize_ut.cpp 23
 
     class LocException : public std::exception {
     public:
-        LocException(char const* whare) noexcept : whare_{whare} {}
-        LocException(LocException&) = delete;
+        explicit LocException(char const* whare) noexcept : where_{whare} {}
 
-        char const* what() const noexcept override { return whare_; }
+        char const* what() const noexcept override { return where_.data(); }
 
     private:
-        char const* whare_;
+        std::string_view const where_;
     };
 ```
 
@@ -1092,13 +1091,13 @@ STRINGIZEを使ったコードの場所の文字列化(`__LINE__`の文字列へ
 このエクセプションクラスを使用することで、デバッグ効率を向上させることができる。
 
 ```cpp
-    //  example/design_pattern/stringize_ut.cpp 42
+    //  example/design_pattern/stringize_ut.cpp 38
 
     auto line_no = __LINE__ + 2;  // テスト対象のWHEREが書かれている行(throwした行)は、この行の2行下
     try {
         throw LocException{WHERE};
     }
-    catch(LocException const& ex) {
+    catch (LocException const& ex) {
         // こちらを通らないと誰もエクセプションをキャッチしていないことになるので、テストは失敗する
         std::stringstream oss;
         oss << __FILE__ ":" << line_no;
